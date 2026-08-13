@@ -2,7 +2,7 @@
 """
 Single source of truth -> data/questions.json
 
-Reads the curated question bank (data_part1-3.py) through build_core.build_rows(),
+Reads the curated question bank (data_part1-3.py) through question_bank.build_rows(),
 which applies canonical Blind 75 / NeetCode 150 membership and derives priority,
 then emits a compact JSON payload for the website.
 
@@ -20,7 +20,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-import build_core as core  # noqa: E402
+# Import question_bank directly, NOT build_core: build_core pulls in openpyxl,
+# which would make this build need third-party packages in CI.
+import question_bank as bank  # noqa: E402
+
+assert "openpyxl" not in sys.modules, (
+    "build_data.py must stay dependency-free; something imported openpyxl")
 
 OUT = os.path.join(ROOT, "data", "questions.json")
 
@@ -30,7 +35,7 @@ DIFF_RANK = {"Easy": 0, "Medium": 1, "Hard": 2}
 
 
 def build_payload():
-    rows = core.build_rows()
+    rows = bank.build_rows()
 
     questions = []
     for r in rows:
@@ -70,7 +75,7 @@ def build_payload():
             seen_pat.add(key)
             patterns_by_topic[q["topic"]].append(q["pattern"])
 
-    families = [{"name": fam, "topics": ts} for fam, ts in core.FAMILIES]
+    families = [{"name": fam, "topics": ts} for fam, ts in bank.FAMILIES]
 
     companies = collections.Counter()
     for q in questions:
