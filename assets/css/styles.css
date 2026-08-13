@@ -78,6 +78,12 @@
 }
 
 * { box-sizing: border-box; }
+
+/* The UA rule [hidden]{display:none} is a bare attribute selector, so ANY
+   class that sets display (.drawer{display:flex}, etc.) silently outranks it
+   and the element stays on screen. This keeps `hidden` authoritative. */
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 body {
   margin: 0;
@@ -412,6 +418,9 @@ tbody td { padding: .5rem .7rem; vertical-align: middle; }
   .view { padding: .85rem .75rem 4rem; }
   thead th { top: 0; }
   .c-topic, .c-conf, .c-due { display: none; }
+  /* Safety net: never silently clip the table. overflow:hidden on the wrapper
+     would cut columns off with no way to reach them. */
+  .table-wrap { overflow-x: auto; }
   .stat-strip { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
   select, .input { max-width: 100%; }
   .field { flex: 1 1 140px; }
@@ -422,6 +431,11 @@ tbody td { padding: .5rem .7rem; vertical-align: middle; }
   .status-btn .label { display: none; }
   .drawer { width: 100%; }
   .search-kbd { display: none; }
+  /* Let the question column shrink so the row fits a phone without clipping.
+     Titles wrap onto two lines instead of disappearing off the edge. */
+  .c-name { min-width: 140px; }
+  .c-status { width: auto; }
+  tbody td, thead th { padding-left: .5rem; padding-right: .5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
