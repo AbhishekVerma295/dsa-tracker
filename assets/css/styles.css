@@ -271,8 +271,17 @@ select:focus, .input:focus { outline: none; border-color: var(--accent); box-sha
 /* ----------------------------- table ----------------------------- */
 .table-wrap {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm);
+  /* Deliberately NO overflow here. `overflow: hidden` would make this element
+     the scrollport for the sticky <thead>, so `top: var(--topbar-h)` would be
+     measured from the wrapper's top edge instead of the viewport - parking the
+     header 60px down inside the table, permanently covering the first row.
+     Corners are rounded on the cells instead of clipped by the wrapper. */
 }
+thead th:first-child { border-top-left-radius: var(--radius); }
+thead th:last-child  { border-top-right-radius: var(--radius); }
+tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius); }
+tbody tr:last-child td:last-child  { border-bottom-right-radius: var(--radius); }
 table { width: 100%; border-collapse: collapse; }
 thead th {
   position: sticky; top: var(--topbar-h); z-index: 5;
@@ -418,9 +427,6 @@ tbody td { padding: .5rem .7rem; vertical-align: middle; }
   .view { padding: .85rem .75rem 4rem; }
   thead th { top: 0; }
   .c-topic, .c-conf, .c-due { display: none; }
-  /* Safety net: never silently clip the table. overflow:hidden on the wrapper
-     would cut columns off with no way to reach them. */
-  .table-wrap { overflow-x: auto; }
   .stat-strip { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
   select, .input { max-width: 100%; }
   .field { flex: 1 1 140px; }
@@ -436,6 +442,11 @@ tbody td { padding: .5rem .7rem; vertical-align: middle; }
   .c-name { min-width: 140px; }
   .c-status { width: auto; }
   tbody td, thead th { padding-left: .5rem; padding-right: .5rem; }
+  /* Phones only: last-resort guard so a long row can never be silently cut
+     off. This does make the wrapper a scrollport, which disables the sticky
+     header - acceptable here, where the header is already pinned to top: 0
+     and there are only three columns. Tablets and desktop keep it sticky. */
+  .table-wrap { overflow-x: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
