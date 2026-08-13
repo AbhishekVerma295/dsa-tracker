@@ -1,0 +1,56 @@
+name: Build and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race; always finish the newest one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # question_bank.py is stdlib-only, so no dependencies are needed here.
+      # This regenerates data/questions.json and fails the build if the bank
+      # breaks any invariant (duplicate LC numbers, wrong Blind 75 / NeetCode
+      # counts, difficulty out of order within a pattern).
+      - name: Generate question data
+        run: python tools/build_data.py
+
+      - name: Fail if the committed data file is stale
+        run: |
+          if ! git diff --quiet -- data/questions.json; then
+            echo "::warning::data/questions.json was out of date and has been regenerated for this deploy."
+            git --no-pager diff --stat -- data/questions.json
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

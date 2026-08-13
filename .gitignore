@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Generated Excel/PDF are committed on purpose so the site can offer them as
+# downloads. Uncomment these two lines if you would rather build them in CI.
+# downloads/*.xlsx
+# downloads/*.pdf
+
+# Local backups of your own progress
+*backup*.json
+!data/questions.json
