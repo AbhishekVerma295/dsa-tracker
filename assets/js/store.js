@@ -58,6 +58,13 @@ export function addDays(iso, n) {
 }
 
 /** Whole days between two ISO dates (b - a). Local-time safe. */
+/** Monday of the week containing `iso`. Used to bucket solve velocity. */
+export function weekStart(iso) {
+  const d = new Date(`${iso}T00:00:00`);
+  const mondayOffset = (d.getDay() + 6) % 7;   // Sun=0 -> 6, Mon=1 -> 0
+  return addDays(iso, -mondayOffset);
+}
+
 export function daysBetween(a, b) {
   const [ay, am, ad] = a.split('-').map(Number);
   const [by, bm, bd] = b.split('-').map(Number);
@@ -379,6 +386,99 @@ class Store extends EventTarget {
     const done = r.filter(Boolean).length;
     this.set(id, { r, lr: today(), s: done >= 3 ? 'mastered' : 'revised' });
     return true;
+  }
+
+  /**
+   * Questions solved per week, derived from the solve dates you already
+   * record - so unlike the spreadsheet there is no velocity log to fill in.
+   */
+  weeklyVelocity(weeks = 12) {
+    const counts = new Map();
+    for (const rec of Object.values(this.progress)) {
+      if (!rec.sd) continue;
+      const w = weekStart(rec.sd);
+      counts.set(w, (counts.get(w) || 0) + 1);
+    }
+    const out = [];
+    let cursor = weekStart(today());
+    for (let i = 0; i < weeks; i++) {
+      out.unshift({ week: cursor, count: counts.get(cursor) || 0 });
+      cursor = addDays(cursor, -7);
+    }
+    return out;
+  }
+
+  /** Progress against each curated sheet, plus the premium subset. */
+  sheetCoverage() {
+    const defs = [
+      ['blind75', 'Blind 75', 'exact'],
+      ['neetcode150', 'NeetCode 150', 'exact'],
+      ['grind169', 'Grind 169', 'indicative'],
+      ['striver', 'Striver', 'indicative'],
+    ];
+    const rows = defs.map(([key, label, accuracy]) => {
+      const list = this.questions.filter(q => q.sheets?.includes(key));
+      const solved = list.filter(q => this.isSolved(q.id)).length;
+      return { key, label, accuracy, total: list.length, solved,
+               pct: list.length ? solved / list.length : 0 };
+    });
+    const prem = this.questions.filter(q => q.premium);
+    rows.push({ key: 'premium', label: 'Premium only', accuracy: '',
+                total: prem.length, solved: prem.filter(q => this.isSolved(q.id)).length,
+                pct: prem.length ? prem.filter(q => this.isSolved(q.id)).length / prem.length : 0 });
+    return rows;
+  }
+
+  /** Difficulty x status counts for the analytics matrix. */
+  difficultyStatusMatrix() {
+    const diffs = ['Easy', 'Medium', 'Hard'];
+    const grid = Object.fromEntries(diffs.map(d => [d, Object.fromEntries(STATUSES.map(s => [s.id, 0]))]));
+    for (const q of this.questions) grid[q.difficulty][this.get(q.id).s]++;
+    return grid;
+  }
+
+  /* ------------------------------------------------------------ interviews */
+
+  _newId() {
+    return (crypto.randomUUID?.() ?? `iv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  }
+
+  addInterview(rec) {
+    const row = { id: this._newId(), created: today(), ...rec };
+    this.interviews.unshift(row);
+    this._persist();
+    this._emit();
+    return row;
+  }
+
+  updateInterview(id, patch) {
+    const i = this.interviews.findIndex(r => r.id === id);
+    if (i === -1) return null;
+    this.interviews[i] = { ...this.interviews[i], ...patch };
+    this._persist();
+    this._emit();
+    return this.interviews[i];
+  }
+
+  deleteInterview(id) {
+    const before = this.interviews.length;
+    this.interviews = this.interviews.filter(r => r.id !== id);
+    if (this.interviews.length === before) return false;
+    this._persist();
+    this._emit();
+    return true;
+  }
+
+  interviewStats() {
+    const rounds = this.interviews.length;
+    const by = k => this.interviews.filter(r => r.outcome === k).length;
+    const decided = this.interviews.filter(r => r.outcome && r.outcome !== 'Pending').length;
+    return {
+      rounds,
+      companies: new Set(this.interviews.map(r => (r.company || '').trim().toLowerCase()).filter(Boolean)).size,
+      cleared: by('Cleared'), offers: by('Offer'), rejected: by('Rejected'), pending: by('Pending'),
+      clearRate: decided ? by('Cleared') / decided : 0,
+    };
   }
 
   /* ------------------------------------------------- export / import */

@@ -10,18 +10,27 @@ import { store } from './store.js';
 import * as dashboardView from './views/dashboard.js';
 import * as questionsView from './views/questions.js';
 import * as revisionView from './views/revision.js';
+import * as analyticsView from './views/analytics.js';
+import * as interviewsView from './views/interviews.js';
+import * as planView from './views/plan.js';
 import * as settingsView from './views/settings.js';
 
 const ROUTES = {
   dashboard: dashboardView,
   questions: questionsView,
   revision: revisionView,
+  analytics: analyticsView,
+  interviews: interviewsView,
+  plan: planView,
   settings: settingsView,
 };
 const TITLES = {
   dashboard: 'Dashboard',
   questions: 'Questions',
   revision: 'Revision',
+  analytics: 'Analytics',
+  interviews: 'Interview log',
+  plan: 'Study plan',
   settings: 'Settings',
 };
 const DEFAULT_ROUTE = 'dashboard';

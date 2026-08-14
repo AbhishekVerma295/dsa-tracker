@@ -13,6 +13,7 @@ from build_core import (MASTER, TOPIC_ORDER, STATUS_LIST, NAVY, NAVY_DARK, SLATE
                         RED_BG, RED_TX, BLUE_BG, BLUE_TX, GRAY_BG, GRAY_TX, ORANGE_BG, BOX,
                         title_block, header_row, section_row, kpi_card)
 from build_analytics import M, _cell
+from question_bank import STUDY_PLAN
 
 NT = len(TOPIC_ORDER)
 
@@ -286,77 +287,7 @@ def build_dashboard(wb, ta_last, pa_last, rv_last):
 # =============================================================================
 # STUDY PLAN
 # =============================================================================
-PLAN = [
-    ("PHASE 1  —  PATTERN CONSOLIDATION  (weeks 1-4)", None, None, None, None),
-    ("Week 1", "Arrays + Prefix Sum + Two Pointers",
-     "Kadane, in-place moves, opposite-direction pointers, prefix+hashmap",
-     "30 questions (12E / 15M / 3H)",
-     "You already have Arrays. This week is about naming the pattern out loud before you code."),
-    ("Week 2", "Strings + HashMap + HashSet",
-     "Anagram/frequency, palindromes, sliding-window prep, isomorphic mapping",
-     "30 questions (12E / 16M / 2H)",
-     "Java specifics: StringBuilder, char[] frequency arrays over HashMap where alphabet is fixed."),
-    ("Week 3", "Sliding Window + Binary Search",
-     "Fixed vs variable window, counting subarrays, binary search on ANSWER",
-     "32 questions (8E / 20M / 4H)",
-     "Binary search on answer is the single highest-ROI pattern you are missing. Do all 8 of them."),
-    ("Week 4", "Stack + Monotonic Stack + Deque + Intervals",
-     "Next greater element, histogram, monotonic deque, merge/sweep intervals",
-     "34 questions (7E / 21M / 6H)",
-     "Monotonic stack shows up in every Amazon/Google loop. 84 and 42 must become automatic."),
-    ("PHASE 2  —  CORE DATA STRUCTURES  (weeks 5-8)", None, None, None, None),
-    ("Week 5", "Heap + Queue  (your current learning edge)",
-     "Top-K, two heaps for median, k-way merge, greedy scheduling with heap",
-     "25 questions (5E / 14M / 6H)",
-     "Finish what you started. PriorityQueue with a custom Comparator until you can write it blind."),
-    ("Week 6", "Linked List + Fast/Slow Pointers  (revision only — you are strong)",
-     "Reversal in k-groups, cycle detection, copy with random pointer",
-     "28 questions, timed at 15 min each",
-     "Do not re-learn. Re-solve fast. Anything over 20 minutes goes straight into the revision queue."),
-    ("Week 7", "Trees + BST  (revision + depth)",
-     "Level order variants, LCA, construction, serialization, vertical order",
-     "55 questions, timed",
-     "You are strong here — push into 297, 987, 863, 124. These separate offers from rejections."),
-    ("Week 8", "Trie + Bit Manipulation + Recursion",
-     "Prefix tree, XOR trie, bit tricks, divide & conquer",
-     "42 questions (10E / 26M / 6H)",
-     "Trie is only 10 questions and appears constantly at Amazon. Cheapest points in this tracker."),
-    ("PHASE 3  —  THE HARD HALF  (weeks 9-13)", None, None, None, None),
-    ("Week 9", "Backtracking + Greedy",
-     "Subsets/combinations/permutations template, grid backtracking, interval greedy",
-     "39 questions (5E / 26M / 8H)",
-     "Write ONE backtracking template in Java and reuse it. Do not invent a new one per question."),
-    ("Week 10", "Graphs part 1",
-     "Grid DFS, multi-source BFS, adjacency list traversal, bipartite",
-     "31 questions (3E / 22M / 6H)",
-     "Grid problems are the most common graph questions asked to interns. Nail 200, 994, 417, 1091."),
-    ("Week 11", "Graphs part 2 — Union Find, Topo Sort, Shortest Path, MST",
-     "DSU with path compression, Kahn's algorithm, Dijkstra, Kruskal",
-     "35 questions (2E / 20M / 13H)",
-     "Write DSU and Dijkstra as memorised templates. 207/210/743/787/1584 are the money questions."),
-    ("Week 12", "Dynamic Programming part 1",
-     "1D DP, unbounded choice, grid DP, LIS",
-     "40 questions (2E / 30M / 8H)",
-     "Recursion -> memo -> tabulation, every single time. Never jump straight to tabulation."),
-    ("Week 13", "Dynamic Programming part 2 + Tree DP",
-     "LCS family, knapsack, partition DP, DP on trees",
-     "38 questions (0E / 22M / 16H)",
-     "Hard-heavy by design. Two per day is a good week here — quality over count."),
-    ("PHASE 4  —  INTERVIEW MODE  (weeks 14-16)", None, None, None, None),
-    ("Week 14", "Design + Math + Miscellaneous",
-     "LRU/LFU, HashMap-backed design, randomisation, segment tree, concurrency",
-     "50 questions",
-     "LRU Cache is asked more than any other design question. Write it in Java from memory, twice."),
-    ("Week 15", "Full revision sweep",
-     "Clear every OVERDUE row in the Revision Scheduler; re-solve all confidence 1-2 questions",
-     "No new questions",
-     "This week is where retention is actually built. Resist the urge to start new topics."),
-    ("Week 16", "Mock interviews + company targeting",
-     "2 mocks/day on a timer, narrate out loud, use the Company-wise sheet for your target list",
-     "4-6 timed mocks",
-     "45 minutes, whiteboard or blank file, no IDE autocomplete. Log every round in Interview Tracker."),
-]
-
+PLAN = STUDY_PLAN   # re-exported for make_pdf.py, which imports it from here
 
 def build_study_plan(wb):
     ws = wb.create_sheet("Study Plan")
@@ -498,3 +429,4 @@ def build_readme(wb):
     ws.column_dimensions["A"].width = 28
     ws.column_dimensions["B"].width = 90
     ws.column_dimensions["C"].width = 30
+

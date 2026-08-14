@@ -77,6 +77,14 @@ def build_payload():
 
     families = [{"name": fam, "topics": ts} for fam, ts in bank.FAMILIES]
 
+    # The same roadmap the Excel workbook and PDF guide render, so the three
+    # cannot drift. focus == None marks a phase heading rather than a week.
+    study_plan = [
+        {"phase": week} if focus is None else
+        {"week": week, "focus": focus, "patterns": pats, "volume": vol, "note": note}
+        for week, focus, pats, vol, note in bank.STUDY_PLAN
+    ]
+
     companies = collections.Counter()
     for q in questions:
         for c in q["companies"]:
@@ -103,6 +111,7 @@ def build_payload():
         "topics": topics,
         "patternsByTopic": patterns_by_topic,
         "companies": company_list,
+        "studyPlan": study_plan,
         "priorityLabels": PRIORITY_LABEL,
         "revisionLadder": [1, 3, 7, 14, 30, 60],
         "questions": questions,
