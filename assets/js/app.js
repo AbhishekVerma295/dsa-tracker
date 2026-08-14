@@ -7,14 +7,21 @@
  */
 
 import { store } from './store.js';
+import * as dashboardView from './views/dashboard.js';
 import * as questionsView from './views/questions.js';
 import * as settingsView from './views/settings.js';
 
 const ROUTES = {
+  dashboard: dashboardView,
   questions: questionsView,
   settings: settingsView,
 };
-const DEFAULT_ROUTE = 'questions';
+const TITLES = {
+  dashboard: 'Dashboard',
+  questions: 'Questions',
+  settings: 'Settings',
+};
+const DEFAULT_ROUTE = 'dashboard';
 
 const el = {
   view: document.getElementById('view'),
@@ -111,9 +118,7 @@ function render() {
 
   setActiveNav(name);
   el.search.style.visibility = name === 'questions' ? '' : 'hidden';
-  document.title = name === 'questions'
-    ? 'Questions - DSA Tracker'
-    : 'Settings - DSA Tracker';
+  document.title = `${TITLES[name]} - DSA Tracker`;
   closeSidebar();
 }
 

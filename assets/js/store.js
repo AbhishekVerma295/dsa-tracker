@@ -33,7 +33,10 @@ export const SOLVED_STATES = new Set(['solved', 'revised', 'mastered']);
 /** One click on the status pill walks this happy path. */
 const CYCLE = ['todo', 'solved', 'revised', 'mastered'];
 
-const DEFAULTS = { s: 'todo', ad: '', sd: '', r: [0, 0, 0], tc: '', sc: '', c: 0, ir: 0, m: '', n: '' };
+// `lr` is the date of the most recent revision pass. It anchors the spaced
+// repetition ladder after the first pass so that revising something late
+// reschedules forward from today, instead of from the original solve date.
+const DEFAULTS = { s: 'todo', ad: '', sd: '', lr: '', r: [0, 0, 0], tc: '', sc: '', c: 0, ir: 0, m: '', n: '' };
 
 /* ------------------------------------------------------------------ dates */
 
@@ -159,7 +162,7 @@ class Store extends EventTarget {
 
     // Solving without a date is meaningless to the revision engine, so fill it in.
     if (SOLVED_STATES.has(next.s) && !next.sd) next.sd = today();
-    if (!SOLVED_STATES.has(next.s)) { next.sd = ''; next.r = [0, 0, 0]; }
+    if (!SOLVED_STATES.has(next.s)) { next.sd = ''; next.lr = ''; next.r = [0, 0, 0]; }
     if (next.s !== 'todo' && !next.ad) next.ad = next.sd || today();
 
     const pruned = {};
@@ -187,9 +190,9 @@ class Store extends EventTarget {
 
     const patch = { s: next };
     // Revised/Mastered imply the corresponding revision passes are done.
-    if (next === 'revised') patch.r = [1, 0, 0];
-    if (next === 'mastered') patch.r = [1, 1, 1];
-    if (next === 'solved') patch.r = [0, 0, 0];
+    if (next === 'revised') { patch.r = [1, 0, 0]; patch.lr = today(); }
+    if (next === 'mastered') { patch.r = [1, 1, 1]; patch.lr = today(); }
+    if (next === 'solved') { patch.r = [0, 0, 0]; patch.lr = ''; }
     return this.set(id, patch);
   }
 
@@ -198,12 +201,21 @@ class Store extends EventTarget {
     return this.get(id).r.filter(Boolean).length;
   }
 
-  /** Next scheduled review date, or '' when the question is not yet solved. */
+  /**
+   * Next scheduled review date, or '' when the question is not yet solved.
+   *
+   * Before the first revision the ladder runs from the solve date. Afterwards
+   * it runs from the last revision, so clearing a backlog actually clears it:
+   * revising a 26-day-late question today schedules the next pass 3 days from
+   * today, not 3 days from when it was originally solved (still in the past).
+   * Records written before `lr` existed fall back to the solve date.
+   */
   nextReview(id) {
     const p = this.get(id);
     if (!p.sd || !SOLVED_STATES.has(p.s)) return '';
     const done = p.r.filter(Boolean).length;
-    return addDays(p.sd, LADDER[Math.min(done, LADDER.length - 1)]);
+    const anchor = (done > 0 && p.lr) ? p.lr : p.sd;
+    return addDays(anchor, LADDER[Math.min(done, LADDER.length - 1)]);
   }
 
   /** '', 'scheduled', 'soon', 'today' or 'overdue'. */
@@ -252,6 +264,121 @@ class Store extends EventTarget {
     out.pct = out.total ? out.solved / out.total : 0;
     out.avgConfidence = out.confCount ? out.confSum / out.confCount : 0;
     return out;
+  }
+
+  /* --------------------------------------------- derived views (dashboard) */
+
+  /**
+   * Mastery blends coverage with self-rated understanding, same weighting as
+   * the Excel workbook: 60% completion + 40% average confidence. Solving
+   * everything at confidence 1 should not read as mastered.
+   */
+  _mastery(solved, total, confSum, confCount) {
+    const completion = total ? solved / total : 0;
+    const conf = confCount ? confSum / confCount : 0;
+    return 0.6 * completion + 0.4 * (conf / 5);
+  }
+
+  _verdict(row) {
+    if (!row.total) return 'none';
+    if (!row.solved) return 'not-started';
+    if (row.mastery >= 0.8) return 'strong';
+    if (row.mastery >= 0.5) return 'developing';
+    return 'weak';
+  }
+
+  /** Per-group rollup. `key` picks the grouping field off each question. */
+  _groupStats(key) {
+    const groups = new Map();
+    for (const q of this.questions) {
+      const name = key(q);
+      let g = groups.get(name);
+      if (!g) {
+        g = { name, topic: q.topic, total: 0, solved: 0, ready: 0,
+              confSum: 0, confCount: 0, easy: 0, medium: 0, hard: 0 };
+        groups.set(name, g);
+      }
+      const p = this.get(q.id);
+      g.total++;
+      g[q.difficulty.toLowerCase()]++;
+      if (SOLVED_STATES.has(p.s)) g.solved++;
+      if (p.ir) g.ready++;
+      if (p.c > 0) { g.confSum += p.c; g.confCount++; }
+    }
+    return [...groups.values()].map(g => {
+      g.pct = g.total ? g.solved / g.total : 0;
+      g.avgConf = g.confCount ? g.confSum / g.confCount : 0;
+      g.mastery = this._mastery(g.solved, g.total, g.confSum, g.confCount);
+      g.verdict = this._verdict(g);
+      return g;
+    });
+  }
+
+  topicStats() {
+    return this._groupStats(q => q.topic);
+  }
+
+  patternStats() {
+    return this._groupStats(q => q.pattern);
+  }
+
+  /** Everything due for revision, most overdue first. */
+  revisionQueue() {
+    const out = [];
+    for (const q of this.questions) {
+      const state = this.dueState(q.id);
+      if (state !== 'overdue' && state !== 'today' && state !== 'soon') continue;
+      const due = this.nextReview(q.id);
+      out.push({ q, due, state, daysLate: daysBetween(due, today()) });
+    }
+    return out.sort((a, b) => b.daysLate - a.daysLate);
+  }
+
+  /**
+   * What to solve next: unsolved questions in priority order, then curriculum
+   * order. Skips anything explicitly skipped, and premium unless asked for.
+   */
+  nextUp(n = 5, { includePremium = true } = {}) {
+    const rank = { P1: 0, P2: 1, P3: 2 };
+    return this.questions
+      .filter(q => {
+        const s = this.get(q.id).s;
+        if (SOLVED_STATES.has(s) || s === 'skipped') return false;
+        return includePremium || !q.premium;
+      })
+      .sort((a, b) => (rank[a.priority] - rank[b.priority]) || (a.id - b.id))
+      .slice(0, n);
+  }
+
+  /** Consecutive days up to today with at least one question solved. */
+  streak() {
+    const days = new Set();
+    for (const rec of Object.values(this.progress)) {
+      if (rec.sd) days.add(rec.sd);
+    }
+    if (!days.size) return 0;
+    let cursor = today();
+    // Not solving *today* yet should not break yesterday's streak.
+    if (!days.has(cursor)) {
+      cursor = addDays(cursor, -1);
+      if (!days.has(cursor)) return 0;
+    }
+    let count = 0;
+    while (days.has(cursor)) { count++; cursor = addDays(cursor, -1); }
+    return count;
+  }
+
+  /** Tick the next outstanding revision pass. Returns false if none left. */
+  markRevised(id) {
+    const p = this.get(id);
+    if (!SOLVED_STATES.has(p.s)) return false;
+    const i = p.r.findIndex(x => !x);
+    if (i === -1) return false;
+    const r = [...p.r];
+    r[i] = 1;
+    const done = r.filter(Boolean).length;
+    this.set(id, { r, lr: today(), s: done >= 3 ? 'mastered' : 'revised' });
+    return true;
   }
 
   /* ------------------------------------------------- export / import */
