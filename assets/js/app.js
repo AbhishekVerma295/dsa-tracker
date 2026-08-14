@@ -9,16 +9,19 @@
 import { store } from './store.js';
 import * as dashboardView from './views/dashboard.js';
 import * as questionsView from './views/questions.js';
+import * as revisionView from './views/revision.js';
 import * as settingsView from './views/settings.js';
 
 const ROUTES = {
   dashboard: dashboardView,
   questions: questionsView,
+  revision: revisionView,
   settings: settingsView,
 };
 const TITLES = {
   dashboard: 'Dashboard',
   questions: 'Questions',
+  revision: 'Revision',
   settings: 'Settings',
 };
 const DEFAULT_ROUTE = 'dashboard';
@@ -34,6 +37,7 @@ const el = {
   sideBar: document.getElementById('sideProgressBar'),
   sidePct: document.getElementById('sideProgressPct'),
   sideText: document.getElementById('sideProgressText'),
+  navBadge: document.getElementById('navDueBadge'),
 };
 
 let current = null;      // { name, module }
@@ -130,6 +134,12 @@ function updateSideProgress() {
   el.sideBar.style.width = `${s.pct * 100}%`;
   el.sidePct.textContent = `${pct}%`;
   el.sideText.textContent = `${s.solved} of ${s.total} solved`;
+
+  // Only actionable work earns a badge; "due soon" would cry wolf every day.
+  const due = s.overdue + s.dueToday;
+  el.navBadge.textContent = due > 99 ? '99+' : String(due);
+  el.navBadge.hidden = due === 0;
+  el.navBadge.title = `${due} question${due === 1 ? '' : 's'} due for revision`;
 }
 
 function openSidebar() {
