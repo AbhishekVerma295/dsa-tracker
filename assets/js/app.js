@@ -47,6 +47,16 @@ const el = {
   sidePct: document.getElementById('sideProgressPct'),
   sideText: document.getElementById('sideProgressText'),
   navBadge: document.getElementById('navDueBadge'),
+  timerBtn: document.getElementById('timerBtn'),
+  timerLabel: document.getElementById('timerLabel'),
+  helpBtn: document.getElementById('helpBtn'),
+  helpModal: document.getElementById('helpModal'),
+  helpBody: document.getElementById('helpBody'),
+  helpClose: document.getElementById('helpClose'),
+  banner: document.getElementById('backupBanner'),
+  bannerDetail: document.getElementById('backupDetail'),
+  backupNow: document.getElementById('backupNow'),
+  backupLater: document.getElementById('backupLater'),
 };
 
 let current = null;      // { name, module }
@@ -135,6 +145,133 @@ function render() {
   closeSidebar();
 }
 
+/* ------------------------------------------------------------ practice timer
+ * The 25-minute rule from the study plan: if you are stuck for 25 minutes,
+ * read the approach only, then implement it yourself. The timer counts down
+ * so that moment is unmissable, then keeps counting up as overtime.
+ * Start time is persisted so a refresh mid-question does not lose it.
+ */
+
+const TIMER_KEY = 'dsa-tracker-timer';
+const TIMER_MS = 25 * 60 * 1000;
+let timerStart = null;
+let timerTick = null;
+let timerFired = false;
+
+function fmtClock(ms) {
+  const over = ms < 0;
+  const t = Math.abs(Math.round(ms / 1000));
+  const m = String(Math.floor(t / 60)).padStart(2, '0');
+  const s = String(t % 60).padStart(2, '0');
+  return `${over ? '+' : ''}${m}:${s}`;
+}
+
+function paintTimer() {
+  if (!timerStart) {
+    el.timerLabel.textContent = '25:00';
+    el.timerBtn.classList.remove('running', 'over');
+    el.timerBtn.title = 'Start the 25-minute practice timer (press t)';
+    return;
+  }
+  const left = TIMER_MS - (Date.now() - timerStart);
+  el.timerLabel.textContent = fmtClock(left);
+  el.timerBtn.classList.add('running');
+  el.timerBtn.classList.toggle('over', left < 0);
+  el.timerBtn.title = 'Practice timer running - click to stop (press t)';
+
+  if (left < 0 && !timerFired) {
+    timerFired = true;
+    toast('25 minutes. Read the approach only, close it, then implement it yourself.', 'warn');
+  }
+}
+
+function startTimer() {
+  timerStart = Date.now();
+  timerFired = false;
+  try { localStorage.setItem(TIMER_KEY, String(timerStart)); } catch { /* storage blocked */ }
+  clearInterval(timerTick);
+  timerTick = setInterval(paintTimer, 1000);
+  paintTimer();
+  toast('Timer started - 25 minutes', '');
+}
+
+function stopTimer(quiet = false) {
+  const elapsed = timerStart ? Date.now() - timerStart : 0;
+  timerStart = null;
+  timerFired = false;
+  clearInterval(timerTick);
+  timerTick = null;
+  try { localStorage.removeItem(TIMER_KEY); } catch { /* storage blocked */ }
+  paintTimer();
+  if (!quiet && elapsed > 5000) {
+    toast(`Timer stopped after ${Math.round(elapsed / 60000)} min`, '');
+  }
+}
+
+function toggleTimer() {
+  if (timerStart) stopTimer(); else startTimer();
+}
+
+function restoreTimer() {
+  let saved = null;
+  try { saved = localStorage.getItem(TIMER_KEY); } catch { /* storage blocked */ }
+  if (!saved) return paintTimer();
+  const started = Number(saved);
+  // Ignore a stale timer left running from a previous day.
+  if (!Number.isFinite(started) || Date.now() - started > 6 * 60 * 60 * 1000) {
+    try { localStorage.removeItem(TIMER_KEY); } catch { /* ignore */ }
+    return paintTimer();
+  }
+  timerStart = started;
+  timerFired = Date.now() - started > TIMER_MS;
+  timerTick = setInterval(paintTimer, 1000);
+  paintTimer();
+}
+
+/* --------------------------------------------------------- shortcuts modal */
+
+const SHORTCUTS = [
+  ['Everywhere', [
+    ['/', 'Focus search'],
+    ['t', 'Start or stop the practice timer'],
+    ['?', 'Show this list'],
+    ['Esc', 'Close a panel, or clear focus'],
+  ]],
+  ['Questions list', [
+    ['j / k', 'Move down / up the list'],
+    ['s', 'Cycle the status of the highlighted question'],
+    ['o', 'Open the highlighted question on LeetCode'],
+    ['Enter', 'Open the detail panel'],
+  ]],
+];
+
+function openHelp() {
+  el.helpBody.innerHTML = SHORTCUTS.map(([group, keys]) => `
+    <div class="sc-group">
+      <h3>${group}</h3>
+      <dl>${keys.map(([k, d]) => `<dt><kbd>${k}</kbd></dt><dd>${d}</dd>`).join('')}</dl>
+    </div>`).join('');
+  el.helpModal.hidden = false;
+  el.helpClose.focus();
+}
+
+function closeHelp() {
+  if (el.helpModal.hidden) return;
+  el.helpModal.hidden = true;
+  el.helpBtn.focus();
+}
+
+/* ---------------------------------------------------------- backup reminder */
+
+function updateBackupBanner() {
+  const b = store.backupStatus();
+  el.banner.hidden = !b.due;
+  if (!b.due) return;
+  el.bannerDetail.textContent = b.last
+    ? `Your progress lives only in this browser. Last backup was ${b.daysSince} days ago, and you have ${b.solved} questions solved.`
+    : `Your progress lives only in this browser and has never been backed up. You have ${b.solved} questions solved.`;
+}
+
 /* ------------------------------------------------------------- side chrome */
 
 function updateSideProgress() {
@@ -185,9 +322,26 @@ async function boot() {
   window.matchMedia('(prefers-color-scheme: dark)')
     .addEventListener('change', () => { if ((store.settings.theme || 'auto') === 'auto') applyTheme(); });
 
-  store.addEventListener('change', updateSideProgress);
+  store.addEventListener('change', () => { updateSideProgress(); updateBackupBanner(); });
   store.addEventListener('error', e => toast(e.detail, 'bad'));
   updateSideProgress();
+  updateBackupBanner();
+  restoreTimer();
+
+  el.timerBtn.addEventListener('click', toggleTimer);
+  el.helpBtn.addEventListener('click', openHelp);
+  el.helpClose.addEventListener('click', closeHelp);
+  el.helpModal.addEventListener('click', e => { if (e.target === el.helpModal) closeHelp(); });
+  el.backupNow.addEventListener('click', () => {
+    store.download();
+    toast('Backup downloaded - keep it somewhere safe', 'good');
+    updateBackupBanner();
+  });
+  el.backupLater.addEventListener('click', () => {
+    store.snoozeBackup(7);
+    updateBackupBanner();
+    toast('Reminder snoozed for a week', '');
+  });
 
   window.addEventListener('hashchange', () => { if (!suppressHashChange) render(); });
   el.themeBtn.addEventListener('click', cycleTheme);
@@ -207,6 +361,7 @@ async function boot() {
   document.addEventListener('keydown', e => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
     if (e.key === 'Escape') {
+      if (!el.helpModal.hidden) { closeHelp(); return; }
       if (typing) e.target.blur();
       current?.module.onEscape?.();
       closeSidebar();
@@ -214,6 +369,9 @@ async function boot() {
     }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '/') { e.preventDefault(); el.search.focus(); el.search.select(); return; }
+    if (e.key === '?') { e.preventDefault(); openHelp(); return; }
+    if (e.key === 't') { e.preventDefault(); toggleTimer(); return; }
+    if (!el.helpModal.hidden) return;      // modal swallows view shortcuts
     current?.module.onKey?.(e);
   });
 

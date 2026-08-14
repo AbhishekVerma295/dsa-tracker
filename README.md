@@ -20,15 +20,24 @@ time instead of bouncing randomly through a spreadsheet.
 
 - **620 questions** in one searchable, filterable table — by topic, pattern, difficulty, status,
   company, curated sheet, priority track
-- **One-click status cycling** — Not Started → Solved → Revised → Mastered
+- **Dashboard** — progress ring, KPIs, difficulty and priority meters, a 39-tile topic mastery
+  heat map, weakest patterns, and the revision queue front and centre
 - **Spaced repetition** — Day 1 / 3 / 7 / 14 review dates generated from your solved date, with
-  overdue and due-today flags
+  D30 / D60 reinforcement checkpoints and overdue / due-today flags. Revising late reschedules
+  forward from today, so a backlog can actually be cleared
+- **Analytics** — sortable mastery tables for all 39 topics and 123 patterns, curated-sheet
+  coverage, difficulty × status matrix, and a weekly velocity chart derived from your solve dates
+- **Interview log** — every OA and round: what you were asked, what went wrong, what you did next
+- **Study plan** — the 16-week roadmap as a checklist
+- **Practice timer** — the 25-minute rule, built in and surviving a page refresh
+- **One-click status cycling** — Not Started → Solved → Revised → Mastered
 - **Per-question detail** — time/space complexity, confidence 1–5, mistakes made, key insight
 - **Priority tracks** — P1 Core (166), P2 High Value (146), P3 Depth (308), so 620 isn't a wall
 - **Shareable URLs** — every filter combination round-trips through the address bar
-- **Keyboard-driven** — `/` search, `j`/`k` move, `s` solve, `o` open
-- **Dark mode**, fully responsive, works on a phone
+- **Keyboard-driven** — `/` search, `j`/`k` move, `s` solve, `o` open, `t` timer, `?` for the list
+- **Dark mode**, fully responsive, respects `prefers-reduced-motion`, works on a phone
 - **Your data stays yours** — everything is in your browser's localStorage, with JSON export/import
+  and a reminder that nags you to take a backup once you have progress worth losing
 
 ## Data accuracy
 
@@ -103,18 +112,25 @@ tools/
 ## Roadmap
 
 - [x] Question browser, filters, search, status tracking, spaced-repetition dates
-- [x] Backup / restore
-- [ ] Dashboard with topic mastery heat map
-- [ ] Revision queue screen
-- [ ] Analytics and charts
-- [ ] Interview log
-- [ ] Practice timer and streaks
+- [x] Backup / restore, plus a reminder once there is progress worth losing
+- [x] Dashboard with topic mastery heat map
+- [x] Revision queue screen
+- [x] Analytics and charts
+- [x] Interview log
+- [x] Study plan checklist
+- [x] Practice timer, streaks, keyboard shortcuts, reduced-motion support
 - [ ] PWA / offline install
+- [ ] Optional cloud sync (private GitHub Gist) for multi-device use
 
 ## A note on storage
 
 Progress lives in **this browser only**. There's no account and no server — that's what keeps it
-free and instant. Use **Settings → Download backup** regularly, especially before clearing browser
+free and instant, with no cold starts and nothing to sign up for. The trade-off is real: clearing
+site data loses your progress.
+
+To limit the damage, the app watches for this. Once you have 15+ questions solved and no backup in
+the last 14 days, a banner asks you to download one. Take it seriously, or use
+**Settings → Download backup** whenever you finish a session — especially before clearing browser
 data or switching machines.
 
 ## Licence

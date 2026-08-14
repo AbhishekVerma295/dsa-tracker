@@ -632,6 +632,88 @@ tbody td { padding: .5rem .7rem; vertical-align: middle; }
 .due-complete { background: var(--info-bg); color: var(--info); }
 .due-scheduled { background: var(--surface-3); color: var(--text-dim); }
 
+/* =================================================== timer, help, backup */
+
+.timer-pill {
+  display: inline-flex; align-items: center; gap: .4rem; flex: 0 0 auto;
+  padding: .35rem .6rem; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim);
+  font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.timer-pill svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.timer-pill:hover { color: var(--text); border-color: var(--accent); }
+.timer-pill.running { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.timer-pill.over { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+
+.modal {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  background: rgba(8, 14, 24, .55); padding: 1rem;
+}
+.modal-card {
+  width: min(560px, 100%); max-height: 82vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg);
+}
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .9rem 1rem; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--surface);
+}
+.modal-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.modal-body { padding: 1rem; display: flex; flex-direction: column; gap: 1.1rem; }
+.sc-group h3 {
+  margin: 0 0 .5rem; font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--text-faint);
+}
+.sc-group dl {
+  margin: 0; display: grid; grid-template-columns: auto 1fr;
+  gap: .4rem .8rem; align-items: center;
+}
+.sc-group dt { margin: 0; }
+.sc-group dd { margin: 0; font-size: 12.5px; color: var(--text-dim); }
+.sc-group kbd {
+  display: inline-block; min-width: 22px; text-align: center;
+  padding: .12rem .4rem; border-radius: 5px; font-family: var(--mono); font-size: 11px;
+  background: var(--surface-3); border: 1px solid var(--border); color: var(--text);
+}
+
+.backup-banner {
+  display: flex; align-items: center; gap: .85rem; flex-wrap: wrap;
+  margin-bottom: 1rem; padding: .8rem .95rem;
+  background: var(--warn-bg); border: 1px solid var(--warn);
+  border-radius: var(--radius); color: var(--warn);
+}
+.backup-banner svg {
+  width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.backup-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: .1rem; }
+.backup-text strong { font-size: 12.5px; }
+.backup-text span { font-size: 11.5px; opacity: .9; }
+.backup-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------- accessibility */
+
+/* A visible focus ring on keyboard navigation only, so mouse users are not
+   distracted but keyboard users are never lost. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.nav-item:focus-visible, .rev-tab:focus-visible { outline-offset: -2px; }
+
+/* Respect the OS setting. Everything still works, it just stops moving. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ============================================================== analytics */
 
 .an { display: flex; flex-direction: column; gap: 1rem; }
@@ -806,6 +888,11 @@ tbody td { padding: .5rem .7rem; vertical-align: middle; }
   .status-btn .label { display: none; }
   .drawer { width: 100%; }
   .search-kbd { display: none; }
+  /* No keyboard on a phone, so the shortcuts button is dead weight - drop it
+     and give the search field the space back. */
+  #helpBtn { display: none; }
+  .timer-pill span { display: none; }
+  .timer-pill.running span { display: inline; }
   /* Let the question column shrink so the row fits a phone without clipping.
      Titles wrap onto two lines instead of disappearing off the edge. */
   .c-name { min-width: 140px; }

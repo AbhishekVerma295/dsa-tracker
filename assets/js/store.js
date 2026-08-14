@@ -503,6 +503,26 @@ class Store extends EventTarget {
     a.download = `dsa-tracker-backup-${today()}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    this.setSetting('lastExport', today());
+  }
+
+  /**
+   * Progress lives only in this browser, so a cleared cache loses it. Nag for
+   * a backup once there is something worth losing, and stay quiet otherwise.
+   */
+  backupStatus({ afterDays = 14, minSolved = 15 } = {}) {
+    const solved = this.questions.filter(q => this.isSolved(q.id)).length;
+    const last = this.settings.lastExport || '';
+    const snoozed = this.settings.backupSnoozeUntil || '';
+    const daysSince = last ? daysBetween(last, today()) : Infinity;
+    const due = solved >= minSolved
+      && daysSince >= afterDays
+      && !(snoozed && daysBetween(snoozed, today()) < 0);
+    return { due, solved, last, daysSince: last ? daysSince : null };
+  }
+
+  snoozeBackup(days = 7) {
+    this.setSetting('backupSnoozeUntil', addDays(today(), days));
   }
 
   /** Replace or merge imported progress. Throws with a readable message. */
@@ -544,9 +564,15 @@ class Store extends EventTarget {
     this._emit();
   }
 
+  /**
+   * Settings notify like any other mutation. Without this, exporting from the
+   * Settings page would update `lastExport` but leave the backup reminder on
+   * screen until something else happened to redraw it.
+   */
   setSetting(key, value) {
     this.settings[key] = value;
     this._persist();
+    this._emit();
   }
 
   /** Bulk-mark the first N questions of a priority track as solved. */
